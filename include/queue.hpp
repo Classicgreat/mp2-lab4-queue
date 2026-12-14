@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <stdexcept>
 
 template <typename T> class Queue {
@@ -16,34 +17,27 @@ public:
       : MaxSize(q.MaxSize), size(q.size), head(0), tail(q.size - 1) {
     arr = new T[q.MaxSize];
     for (int i = 0; i < size; ++i) {
-      if (head + i < MaxSize && head + i >= 0) {
-        arr[i] = q.arr[head + i];
-      } else if (head + i >= MaxSize) {
-        arr[i] = q.arr[head + i - MaxSize];
-      } else {
-        arr[i] = q.arr[head + i + MaxSize];
-      }
+      int idx = q.head + i;
+      if (idx >= q.MaxSize)
+        idx -= q.MaxSize;
+      arr[i] = q.arr[idx];
     }
   }
   ~Queue() { delete[] arr; }
 
-  Queue& operator=(const Queue &q) {
+  Queue &operator=(const Queue &q) {
     if (this != &q) {
       delete[] arr;
-
       size = q.size;
       MaxSize = q.MaxSize;
       head = 0;
       tail = q.size - 1;
       arr = new T[q.MaxSize];
       for (int i = 0; i < size; ++i) {
-        if (head + i < MaxSize && head + i >= 0) {
-          arr[i] = q.arr[head + i];
-        } else if (head + i >= MaxSize) {
-          arr[i] = q.arr[head + i - MaxSize];
-        } else {
-          arr[i] = q.arr[head + i + MaxSize];
-        }
+        int idx = q.head + i;
+        if (idx >= q.MaxSize)
+          idx -= q.MaxSize;
+        arr[i] = q.arr[idx];
       }
     }
     return (*this);
@@ -51,6 +45,7 @@ public:
 
   bool isEmpty() const { return !size; }
   bool isFull() const { return size == MaxSize; }
+
   T front() const {
     if (isEmpty())
       throw std::out_of_range("Queue is empty");
@@ -85,4 +80,44 @@ public:
 
   int getSize() const { return size; }
   int getMaxSize() const { return MaxSize; }
+  int getHead() const { return head; }
+
+  void clear() {
+    size = 0;
+    head = 0;
+    tail = -1;
+  }
+
+  bool operator==(const Queue &q) const {
+    if (size != q.size)
+      return false;
+    for (int i = 0; i < size; ++i) {
+      int ia = head + i;
+      if (ia >= MaxSize)
+        ia -= MaxSize;
+      int ib = q.head + i;
+      if (ib >= q.MaxSize)
+        ib -= q.MaxSize;
+      if (!(arr[ia] == q.arr[ib]))
+        return false;
+    }
+    return true;
+  }
+
+  bool operator!=(const Queue &q) const { return !(*this == q); }
+
+  friend std::ostream &operator<<(std::ostream &os, const Queue &q) {
+    os << "[";
+    for (int i = 0; i < q.MaxSize; ++i) {
+      if (i)
+        os << " ";
+      int dist = (i - q.head + q.MaxSize) % q.MaxSize;
+      if (dist < q.size)
+        os << q.arr[i];
+      else
+        os << "_";
+    }
+    os << "]";
+    return os;
+  }
 };
