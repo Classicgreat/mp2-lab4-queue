@@ -14,24 +14,16 @@ struct Stats {
   long pop_fail = 0;
 };
 
-static double clamp01(double v) {
-  if (v < 0.0)
-    return 0.0;
-  if (v > 1.0)
-    return 1.0;
-  return v;
-}
-
+static double clamp01(double v) { return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); }
 static double rand01() { return (double)std::rand() / (double)RAND_MAX; }
 
 int main(int argc, char **argv) {
-  double p_push = 0.60;
+  double p_push = 0.50;
   double p_pop = 0.50;
-  if (argc > 1) {
+  if (argc > 1)
     p_push = clamp01(std::atof(argv[1]));
-    if (argc > 2)
-      p_pop = clamp01(std::atof(argv[2]));
-  }
+  if (argc > 2)
+    p_pop = clamp01(std::atof(argv[2]));
 
   std::srand(static_cast<unsigned>(std::time(nullptr)));
 
@@ -59,7 +51,6 @@ int main(int argc, char **argv) {
     init_pair(6, COLOR_CYAN, -1);   // help
   }
 
-  double rotation = 0.0;
   bool paused = false;
   long frame = 0;
   Stats stats;
@@ -101,13 +92,10 @@ int main(int argc, char **argv) {
       }
     }
 
-    // ---------- 2. независимое обновление очереди ----------
     if (!paused) {
       const bool do_push = rand01() < p_push;
       const bool do_pop = rand01() < p_pop;
 
-      // Сначала push: даёт «пополнению» шанс попасть в очередь,
-      // которую в этом же кадре потом могут «съесть» pop-ом.
       if (do_push) {
         if (arcQ.isFull())
           ++stats.push_fail;
@@ -124,20 +112,14 @@ int main(int argc, char **argv) {
           ++stats.pop_ok;
         }
       }
-      // Случай, когда оба выстрела «мимо» — просто кадр без изменений.
-
-      rotation += 5.0;
-      while (rotation >= 360.0)
-        rotation -= 360.0;
       ++frame;
     }
 
-    // ---------- 3. отрисовка ----------
     const int W = COLS;
-    const int H = LINES - 2;
+    const int H = LINES - 3;
     if (W < 40 || H < 12) {
       erase();
-      mvprintw(0, 0, "Terminal too small: %dx%d (need >= 40x12)", W, H);
+      mvprintw(0, 0, "Terminal too small: %dx%d (need >= 40x15)", W, LINES);
       refresh();
       napms(FRAME_MS);
       continue;
@@ -168,7 +150,7 @@ int main(int argc, char **argv) {
           continue;
         }
 
-        double sa = std::atan2(dy, dx) * 180.0 / PI - rotation;
+        double sa = std::atan2(dy, dx) * 180.0 / PI;
         while (sa < 0.0)
           sa += 360.0;
         while (sa >= 360.0)
@@ -182,7 +164,6 @@ int main(int argc, char **argv) {
         const bool occupied = dist < size;
         const bool is_head = occupied && slot == head;
         const bool is_tail = occupied && slot == tail && size > 1;
-
         char cc = '.';
         int pair = 4;
         if (is_head) {
@@ -204,22 +185,31 @@ int main(int argc, char **argv) {
       }
     }
 
-    // ---------- 4. статистика ----------
-    const int sy = LINES - 2;
+    const int sy = LINES - 3;
+
     move(sy, 0);
     if (color)
       attron(COLOR_PAIR(5));
-    printw("Frame %-7ld | size %3d/%3d | p_push=%.2f p_pop=%.2f | %s   ", frame,
-           size, maxs, p_push, p_pop, paused ? "PAUSED  " : "running ");
+    printw("Frame %-7ld | size %3d/%3d | head=%3d tail=%3d | %s   ", frame,
+           size, maxs, size ? head : -1, tail,
+           paused ? "PAUSED  " : "running ");
     if (color)
       attroff(COLOR_PAIR(5));
 
     move(sy + 1, 0);
     if (color)
+      attron(COLOR_PAIR(5));
+    printw("p_push=%.2f p_pop=%.2f | push+ %-5ld pop+ %-5ld pushX %-5ld popX "
+           "%-5ld   ",
+           p_push, p_pop, stats.push_ok, stats.pop_ok, stats.push_fail,
+           stats.pop_fail);
+    if (color)
+      attroff(COLOR_PAIR(5));
+
+    move(sy + 2, 0);
+    if (color)
       attron(COLOR_PAIR(6));
-    printw("push+ %-5ld pop+ %-5ld pushX %-5ld popX %-5ld | "
-           "[Space]pause [W/S]pPush [A/D]pPop [Q]uit   ",
-           stats.push_ok, stats.pop_ok, stats.push_fail, stats.pop_fail);
+    printw("[Space]pause [W/S]pPush [A/D]pPop [Q]uit   ");
     if (color)
       attroff(COLOR_PAIR(6));
 
